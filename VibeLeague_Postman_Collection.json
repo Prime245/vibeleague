@@ -1,0 +1,153 @@
+{
+  "info": {
+    "name": "VibeLeague Deliverable 3 Complete Backend API (CS-301L BSCS 5B)",
+    "description": "Complete Postman collection testing all 10 CRUD entities, Weather API integration, Weekly Scoring Engine, Interest-based Friend Suggestions, and Pre-trained AI Fake/Real Proof Classification.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "token", "value": "" },
+    { "key": "leagueId", "value": "l1111111-1111-4111-8111-111111111111" },
+    { "key": "outfitChallengeId", "value": "ch222222-2222-4222-8222-222222222222" },
+    { "key": "affanEntryId", "value": "e3333333-3333-4333-8333-333333333333" }
+  ],
+  "item": [
+    {
+      "name": "0. Health & Neon PostgreSQL Connection Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "1. CRUD #1: Profiles - Login (Asad 241792)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"asadhayat\",\n  \"password\": \"VibeLeague@2026\"\n}"
+        },
+        "url": "{{baseUrl}}/api/profiles/auth/login"
+      }
+    },
+    {
+      "name": "1b. CRUD #1: Profiles - Update Bio, City & Interests",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"city\": \"Islamabad\",\n  \"bio\": \"Team Leader 241792 | BSCS 5B\",\n  \"interests\": [\"fitness\", \"streetwear\", \"layering\", \"running\"],\n  \"privacy_level\": \"FRIENDS_ONLY\"\n}"
+        },
+        "url": "{{baseUrl}}/api/profiles/me"
+      }
+    },
+    {
+      "name": "2. CRUD #2: Friends - View Active Friends & Invites",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/friends"
+      }
+    },
+    {
+      "name": "2b. CRUD #2: Friends - Interest-Based Friend Suggestions (Sir's Requirement)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/friends/suggestions"
+      }
+    },
+    {
+      "name": "3. CRUD #3: Leagues - View Private League Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/leagues/{{leagueId}}"
+      }
+    },
+    {
+      "name": "4. CRUD #4: Memberships - List League Members",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/leagues/{{leagueId}}/members"
+      }
+    },
+    {
+      "name": "5. CRUD #5: Digital Closet Items + Live Weather API Layer Suggestions",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/closet/items?city=Islamabad"
+      }
+    },
+    {
+      "name": "6. CRUD #6: Outfits + Optional AI Styling Feedback",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/closet/outfits"
+      }
+    },
+    {
+      "name": "7. CRUD #7: Challenges - List Weekly League Challenges",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/leagues/{{leagueId}}/challenges"
+      }
+    },
+    {
+      "name": "8. CRUD #8: Challenge Entries - List Entries with Pre-trained AI Fake/Real Verdict",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/challenges/{{outfitChallengeId}}/entries"
+      }
+    },
+    {
+      "name": "8b. Pre-trained AI Fake vs. Real Proof Classifier (Sir's Handwritten Flow)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"proof_url\": \"/uploads/entries/real-gym-session.jpg\",\n  \"activity_log\": \"45 min strength workout + 5km run\",\n  \"caption\": \"Completed week 2 fitness session\",\n  \"type\": \"FITNESS\"\n}"
+        },
+        "url": "{{baseUrl}}/api/moderation/classify-proof"
+      }
+    },
+    {
+      "name": "9. CRUD #9: Ratings - View Peer Votes on Entry",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/entries/{{affanEntryId}}/ratings"
+      }
+    },
+    {
+      "name": "10. CRUD #10: Comments - View & Post Comments on Entry",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/entries/{{affanEntryId}}/comments"
+      }
+    },
+    {
+      "name": "11. Weekly Leaderboard & Sunday 23:59 Scoring Engine",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/leagues/{{leagueId}}/leaderboard"
+      }
+    }
+  ]
+}
