@@ -11,6 +11,9 @@
   },
   "author": "Muhammad Asad Hayat Awan (241792) & Affan Tarar (241894) - BSCS 5B",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",

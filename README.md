@@ -33,7 +33,7 @@ In strict alignment with **Deliverable 1**, **Deliverable 2 (Figures 2, 4, 5, 12
 ## 2. Quick Start Instructions
 
 ### Prerequisites
-- Node.js (v18+ or v20+)
+- Node.js (v22.5.0 or newer; the application uses the built-in `node:sqlite` module)
 
 ### Step 1: Install Dependencies
 ```bash
