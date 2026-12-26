@@ -9,6 +9,7 @@ const server = spawn(process.execPath, ["src/server.js"], {
     PORT: String(port),
     DATABASE_URL: "",
     VERCEL: "",
+    CRON_SECRET: "local-test-cron",
     DB_FILE: ":memory:",
     AI_API_KEY: "",
     TLS_CERT_FILE: "",
@@ -65,6 +66,9 @@ async function run() {
     "2027-01-03T18:59:00.000Z",
   );
   await api("home", "GET", undefined, 401);
+  const cron = "http://127.0.0.1:" + port + "/api/cron/weekly";
+  assert.equal((await fetch(cron)).status, 401);
+  assert.equal((await fetch(cron, {headers: {authorization: "Bearer local-test-cron"}})).status, 200);
   await g("leagues/capital", "GET", undefined, 403);
   const dashboardStart = performance.now();
   await a("home");
