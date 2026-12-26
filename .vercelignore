@@ -1,0 +1,10 @@
+.env
+.env.*
+*.sqlite*
+*.log
+*.key
+*.pem
+*.pfx
+vibeleague-backend/
+tests/
+node_modules/

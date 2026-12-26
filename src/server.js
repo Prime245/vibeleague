@@ -8,8 +8,10 @@ const { reset, deadline, board, archive } = require("./score");
 const { weather, proof, assist } = require("./integrations");
 const app = express(),
   api = express.Router();
+const hosted = !!process.env.VERCEL;
 const demo =
-  process.env.DEMO === "true" || (!pg && process.env.DEMO !== "false");
+  !hosted &&
+  (process.env.DEMO === "true" || (!pg && process.env.DEMO !== "false"));
 const secret = process.env.JWT_SECRET || crypto.randomUUID();
 app.disable("x-powered-by");
 app.use((req, res, next) => {
@@ -17,7 +19,7 @@ app.use((req, res, next) => {
   res.set("Referrer-Policy", "no-referrer");
   next();
 });
-app.use(express.static("public"));
+if (!hosted) app.use(express.static("public"));
 app.use("/api", express.json({ limit: "4mb" }), api);
 function check(ok, msg = "Access denied", status = 403) {
   if (!ok) throw Object.assign(Error(msg), { status });
@@ -115,14 +117,17 @@ const route = (method, path, work, open = false) =>
         } catch {
           check(false, "Sign in again", 401);
         }
-        me = await tx(() =>
-          one("SELECT * FROM user_profile WHERE user_id=?", u),
-        );
-        check(me, "Sign in again", 401);
       }
       const context = { u, me, b: req.body || {}, p: req.params, q: req.query };
       if (u && req.body?.image) context.image = await photo(req.body.image);
       const result = await tx(async () => {
+        if (u) {
+          context.me = await one(
+            "SELECT * FROM user_profile WHERE user_id=?",
+            u,
+          );
+          check(context.me, "Sign in again", 401);
+        }
         await reset();
         return work(context);
       });
@@ -144,6 +149,19 @@ const token = (u) => ({
   token: jwt.sign({ sub: u }, secret, { expiresIn: "12h" }),
 });
 get("/health", () => ({ demo, database: pg ? "PostgreSQL" : "SQLite" }), true);
+app.get("/api/cron/weekly", async (req, res, next) => {
+  if (
+    !process.env.CRON_SECRET ||
+    req.headers.authorization !== "Bearer " + process.env.CRON_SECRET
+  )
+    return res.sendStatus(401);
+  try {
+    await tx(reset);
+    res.set("Cache-Control", "no-store").json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+});
 post(
   "/profiles/auth/register",
   async ({ b }) => {
@@ -190,7 +208,11 @@ post(
       key,
     );
     check(
-      a && (await bcrypt.compare(String(b.password), a.password_hash)),
+      a &&
+        (hosted && /^u[0-5]$/.test(a.user_id)
+          ? !!process.env.DEMO_ACCESS_KEY &&
+            b.password === process.env.DEMO_ACCESS_KEY
+          : await bcrypt.compare(String(b.password), a.password_hash)),
       "Incorrect username or password",
       401,
     );
@@ -436,7 +458,10 @@ get("/leagues/:id", async ({ u, p }) => {
  ELSE '' END AS preview
  FROM challenge_entry e JOIN challenge c ON e.challenge_id=c.challenge_id JOIN user_profile u ON u.user_id=e.user_id
  WHERE c.league_id=? AND c.week_no=? ORDER BY e.updated_at DESC,e.entry_id LIMIT 30`,
-    u, l.role, u, u,
+    u,
+    l.role,
+    u,
+    u,
     p.id,
     l.current_week_no,
   );
@@ -721,9 +746,9 @@ for (const edit of [false, true])
           challenge_id: p.id,
           ...data,
         });
-      return () => {
-        if (image)
-          proof(Buffer.from(image.split(",")[1], "base64"))
+      return async () => {
+        if (image) {
+          const inference = proof(Buffer.from(image.split(",")[1], "base64"))
             .then((r) =>
               tx(() =>
                 all(
@@ -737,6 +762,8 @@ for (const edit of [false, true])
               ),
             )
             .catch(console.error);
+          if (hosted) await inference;
+        }
         return { entry_id };
       };
     },
@@ -870,41 +897,74 @@ put("/settings", async ({ me, b }) => {
 app.use((err, req, res, next) => {
   const duplicate = /unique constraint|duplicate key/i.test(err.message);
   if (!duplicate && !err.status) console.error(err);
-  res
-    .status(duplicate ? 409 : err.status || 500)
-    .json({
-      error: duplicate
-        ? "This record already exists."
-        : err.status
-          ? err.message
-          : "Could not save this request.",
-    });
+  res.status(duplicate ? 409 : err.status || 500).json({
+    error: duplicate
+      ? "This record already exists."
+      : err.status
+        ? err.message
+        : "Could not save this request.",
+  });
 });
+async function initialize() {
+  if (
+    hosted &&
+    (!pg || !process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)
+  )
+    throw Error(
+      "Configure DATABASE_URL and a JWT_SECRET of at least 32 characters",
+    );
+  await init();
+  if (demo) await tx(require("./seed"));
+  if (process.env.ADMIN_USER_ID)
+    await tx(() =>
+      all(
+        "UPDATE user_profile SET role='ADMIN' WHERE user_id=?",
+        process.env.ADMIN_USER_ID,
+      ),
+    );
+  await tx(reset);
+}
+let ready;
+module.exports = async function handler(req, res) {
+  try {
+    ready ??= initialize();
+    await ready;
+  } catch (e) {
+    ready = null;
+    console.error("Initialization failed", e.code || e.name);
+    return res
+      .status(503)
+      .json({ error: "Database unavailable. Check server configuration." });
+  }
+  return app(req, res);
+};
 async function start() {
   const { TLS_CERT_FILE, TLS_KEY_FILE } = process.env;
   if (!!TLS_CERT_FILE !== !!TLS_KEY_FILE)
     throw Error("Set both TLS_CERT_FILE and TLS_KEY_FILE for HTTPS");
   const server = TLS_CERT_FILE
-    ? require("node:https").createServer({
-        cert: require("node:fs").readFileSync(TLS_CERT_FILE),
-        key: require("node:fs").readFileSync(TLS_KEY_FILE),
-      }, app)
+    ? require("node:https").createServer(
+        {
+          cert: require("node:fs").readFileSync(TLS_CERT_FILE),
+          key: require("node:fs").readFileSync(TLS_KEY_FILE),
+        },
+        app,
+      )
     : require("node:http").createServer(app);
-  await init();
-  if (demo) await tx(require("./seed"));
-  if (process.env.ADMIN_USER_ID)
-    await tx(() => all(
-      "UPDATE user_profile SET role='ADMIN' WHERE user_id=?",
-      process.env.ADMIN_USER_ID,
-    ));
-  await tx(reset);
+  await initialize();
   setInterval(() => tx(reset).catch(console.error), 10000).unref();
   const port = process.env.PORT || 5000;
   server.listen(port, process.env.APP_HOST || "127.0.0.1", () =>
-    console.log("VibeLeague " + (TLS_CERT_FILE ? "https" : "http") + "://localhost:" + port),
+    console.log(
+      "VibeLeague " +
+        (TLS_CERT_FILE ? "https" : "http") +
+        "://localhost:" +
+        port,
+    ),
   );
 }
-start().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (require.main === module)
+  start().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

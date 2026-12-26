@@ -12,6 +12,20 @@ The default local demo uses SQLite and seeds a new database automatically. For N
 
 Set `AI_API_KEY` in the private environment for optional text generation and restart. The photo model works without a key. For HTTPS, set both `TLS_CERT_FILE` and `TLS_KEY_FILE` to the paths of a trusted certificate chain and private key, then open the HTTPS address. Plain HTTP on loopback is the default for local evaluation.
 
+## Vercel deployment
+
+Use the repository root and Node 24. The build outputs static files in `public`. Requests under `/api` use the serverless handler in `api/index.js`. The app requires Neon on Vercel. It never falls back to writable local storage there.
+
+Set these private production environment variables in the Vercel project. Redeploy after changing them.
+
+- `DATABASE_URL` is the Neon pooled PostgreSQL connection string with TLS.
+- `JWT_SECRET` is a stable random signing secret of at least 32 characters.
+- `CRON_SECRET` authenticates the Sunday 18:59 UTC rollover request. Requests also check the deadline, so a delayed scheduled invocation catches up safely.
+- `DEMO_ACCESS_KEY` is optional. If configured, the six existing demo profiles require this private password on Vercel. Sign in with the username in the demo table. Leave the key unset to disable these accounts. Public quick sign-in and automatic demo seeding are disabled on Vercel.
+- `AI_API_KEY` is optional. Without it the app uses built-in suggestions.
+
+Check `/api/health` for PostgreSQL and disabled public quick sign-in. Vercel terminates HTTPS. No certificate files are needed. Each hosted upload waits for the local image estimate or manual-review fallback before the function returns. Preview deployments need their own isolated database and secrets.
+
 ## Run the application
 
 Install Node.js 24 LTS with npm. On Windows, double-click Start-Windows.cmd. Alternatively, open a terminal in the repository root and run the following commands.

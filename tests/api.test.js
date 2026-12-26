@@ -8,6 +8,7 @@ const server = spawn(process.execPath, ["src/server.js"], {
     ...process.env,
     PORT: String(port),
     DATABASE_URL: "",
+    VERCEL: "",
     DB_FILE: ":memory:",
     AI_API_KEY: "",
     TLS_CERT_FILE: "",

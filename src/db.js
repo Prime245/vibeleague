@@ -1,6 +1,6 @@
 const schema = require("./schema");
 const pg = !!process.env.DATABASE_URL;
-let db;
+let db, pool;
 async function all(sql, ...params) {
   if (pg) {
     let i = 0;
@@ -34,16 +34,31 @@ async function insert(table, data) {
 let tail = Promise.resolve();
 function tx(work) {
   const run = tail.then(async () => {
-    await all(pg ? "BEGIN" : "BEGIN IMMEDIATE");
+    if (pg) db = await pool.connect();
+    let discard = false;
     try {
-      // Neon may assign a different connection on each transaction.
-      if (pg) await all("SET LOCAL search_path TO vibeleague4");
+      // Serialize this app's transactions across concurrent Vercel instances,
+      // including weekly rollover and the writes it locks.
+      if (pg)
+        await db.query(
+          "BEGIN; SET LOCAL search_path TO vibeleague4; SELECT pg_advisory_xact_lock(241792,241894)",
+        );
+      else await all("BEGIN IMMEDIATE");
       const result = await work();
       await all("COMMIT");
       return result;
     } catch (e) {
-      await all("ROLLBACK");
+      try {
+        await all("ROLLBACK");
+      } catch {
+        discard = true;
+      }
       throw e;
+    } finally {
+      if (pg) {
+        db.release(discard);
+        db = null;
+      }
     }
   });
   tail = run.catch(() => {});
@@ -51,11 +66,16 @@ function tx(work) {
 }
 async function init() {
   if (pg) {
-    db = new (require("pg").Client)({
+    pool = new (require("pg").Pool)({
       connectionString: process.env.DATABASE_URL,
+      max: 1,
+      idleTimeoutMillis: 5000,
+      connectionTimeoutMillis: 10000,
+      allowExitOnIdle: true,
     });
-    await db.connect();
-    await all("CREATE SCHEMA IF NOT EXISTS vibeleague4");
+    pool.on("error", (e) =>
+      console.warn("Idle database connection closed", e.code),
+    );
   } else {
     db = new (require("node:sqlite").DatabaseSync)(
       process.env.DB_FILE || "league.sqlite",
@@ -63,6 +83,23 @@ async function init() {
     db.exec("PRAGMA foreign_keys=ON;PRAGMA journal_mode=WAL;");
   }
   await tx(async () => {
+    if (pg) {
+      if (
+        await one(
+          "SELECT 1 WHERE to_regclass('vibeleague4.schema_v1_ready') IS NOT NULL",
+        )
+      )
+        return;
+      await db.query(
+        "CREATE SCHEMA IF NOT EXISTS vibeleague4; SET LOCAL search_path TO vibeleague4;" +
+          schema.join(";"),
+      );
+      await protectRatings();
+      await all(
+        "CREATE TABLE IF NOT EXISTS schema_v1_ready (version INTEGER PRIMARY KEY)",
+      );
+      return;
+    }
     for (let sql of schema) await all(sql);
     await protectRatings();
   });
