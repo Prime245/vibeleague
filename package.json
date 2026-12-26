@@ -1,0 +1,33 @@
+{
+  "name": "vibeleague",
+  "version": "4.0.0",
+  "description": "VibeLeague • Fitness and outfit challenges",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "npm start",
+    "test": "node tests/round.test.js && node tests/api.test.js",
+    "build": "node build.js",
+    "prestart": "npm run build"
+  },
+  "author": "Muhammad Asad Hayat Awan (241792) & Affan Tarar (241894) - BSCS 5B",
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "esbuild": "^0.25.0",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.468.0",
+    "onnxruntime-web": "^1.22.0",
+    "pg": "^8.13.1",
+    "prettier": "^3.10.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sharp": "^0.34.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

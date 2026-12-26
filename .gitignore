@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.sqlite*
+*.log
+public/app.js
+public/app.css
+public/app.js.LEGAL.txt
+public/manrope.woff2
