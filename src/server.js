@@ -32,6 +32,17 @@ function field(v, max = 80, optional = false) {
   );
   return v.trim();
 }
+// Keep lists of uploaded photos below the serverless response limit.
+// The browser retrieves large photos separately with the same bearer token.
+function splitMedia(rows, field, key, type) {
+  if (rows.reduce((size, row) => size + (row[field]?.length || 0), 0) < 3000000)
+    return;
+  for (const row of rows) {
+    if (!row[field]?.startsWith("data:image/")) continue;
+    row[field] = "";
+    row.mediaPath = "media/" + type + "/" + row[key];
+  }
+}
 function choice(v, list) {
   check(list.includes(v), "Invalid option", 400);
   return v;
@@ -467,6 +478,32 @@ get("/leagues/:id", async ({ u, p }) => {
   );
   return { l, members, challenges, board: await board(l), history, feed };
 });
+get("/media/item/:id", async ({ u, p }) => {
+  const item = await one(
+    "SELECT user_id,image_url FROM clothing_item WHERE item_id=?",
+    p.id,
+  );
+  own(item, u);
+  return { image: item.image_url };
+});
+get("/media/entry/:id", async ({ u, p, me }) => {
+  const e = await one(
+    "SELECT e.*,u.photo_scope FROM challenge_entry e JOIN user_profile u ON e.user_id=u.user_id WHERE entry_id=?",
+    p.id,
+  );
+  check(e);
+  if (!(me.role === "ADMIN" && e.is_reported)) {
+    const { l } = await challenge(u, e.challenge_id);
+    check(
+      e.user_id === u ||
+        l.role === "ORGANIZER" ||
+        e.photo_scope === "League" ||
+        (e.photo_scope === "Friends" &&
+          (await friend(u, e.user_id))?.status === "ACCEPTED"),
+    );
+  }
+  return { image: e.proof_url };
+});
 get("/closet", async ({ u }) => {
   const items = await all(
     "SELECT * FROM clothing_item WHERE user_id=? ORDER BY created_at DESC",
@@ -484,6 +521,7 @@ get("/closet", async ({ u }) => {
     o.ids = links
       .filter((x) => x.outfit_id === o.outfit_id)
       .map((x) => x.item_id);
+  splitMedia(items, "image_url", "item_id", "item");
   return { items, outfits };
 });
 get(
@@ -679,6 +717,7 @@ get("/challenges/:id/entries", async ({ u, p }) => {
     e.vote = v.find((x) => x.voter_id === u)?.score_value;
     e.connected = connected;
   }
+  splitMedia(entries, "proof_url", "entry_id", "entry");
   return { entries, c };
 });
 for (const edit of [false, true])
@@ -879,10 +918,24 @@ for (const [kind, table, key] of [
     );
   });
 }
+post("/moderation/model-check", ({ me }) => {
+  admin(me);
+  return async () => {
+    const sample =
+      await require("node:fs/promises").readFile("public/post24.webp");
+    const result = await proof(sample);
+    check(result, "Image model unavailable", 503);
+    return result;
+  };
+});
 get("/moderation", async ({ me }) => {
   admin(me);
+  const entries = await all(
+    "SELECT * FROM challenge_entry WHERE is_reported=1",
+  );
+  splitMedia(entries, "proof_url", "entry_id", "entry");
   return {
-    entries: await all("SELECT * FROM challenge_entry WHERE is_reported=1"),
+    entries,
     comments: await all("SELECT * FROM comment WHERE is_reported=1"),
   };
 });

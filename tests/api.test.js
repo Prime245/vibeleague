@@ -68,17 +68,37 @@ async function run() {
   await api("home", "GET", undefined, 401);
   const cron = "http://127.0.0.1:" + port + "/api/cron/weekly";
   assert.equal((await fetch(cron)).status, 401);
-  assert.equal((await fetch(cron, {headers: {authorization: "Bearer local-test-cron"}})).status, 200);
+  assert.equal(
+    (
+      await fetch(cron, {
+        headers: { authorization: "Bearer local-test-cron" },
+      })
+    ).status,
+    200,
+  );
   await g("leagues/capital", "GET", undefined, 403);
   const dashboardStart = performance.now();
   await a("home");
   const dashboard = await a("leagues/capital");
   const dashboardMs = performance.now() - dashboardStart;
-  assert.equal(new Set(dashboard.feed.map(e => e.preview)).size, 12);
-  assert.ok(dashboard.feed.every(e => e.preview && require("fs").existsSync("public" + e.preview)));
-  console.log("Dashboard and standings (local SQLite):", Math.round(dashboardMs), "ms");
+  assert.equal(new Set(dashboard.feed.map((e) => e.preview)).size, 12);
+  assert.ok(
+    dashboard.feed.every(
+      (e) => e.preview && require("fs").existsSync("public" + e.preview),
+    ),
+  );
+  console.log(
+    "Dashboard and standings (local SQLite):",
+    Math.round(dashboardMs),
+    "ms",
+  );
   await g("challenges/c1/entries", "GET", undefined, 403);
   await m("moderation", "GET", undefined, 403);
+  await m("moderation/model-check", "POST", {}, 403);
+  await g("media/entry/e01", "GET", undefined, 403);
+  await m("media/item/u1-piece-0", "GET", undefined, 403);
+  assert.equal((await a("media/entry/e01")).image, "/post01.webp");
+  assert.equal((await a("media/item/u0-piece-0")).image, "/piece0.webp");
   const n = client(
     (
       await api("profiles/auth/register", "POST", {
@@ -192,7 +212,7 @@ async function run() {
   }
   assert.ok(result.ai_authenticity_score > 0);
   assert.equal(result.status, "SUBMITTED");
-  timings.sort((a,b) => a-b);
+  timings.sort((a, b) => a - b);
   const p95 = timings[Math.ceil(timings.length * 0.95) - 1];
   console.log("API p95 (local SQLite):", Math.round(p95), "ms");
   console.log(

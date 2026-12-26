@@ -14,6 +14,18 @@ export async function api(path, method = "GET", data) {
   if (res.status === 401 && sessionStorage.jwt) logout();
   const r = await res.json();
   if (!res.ok) throw Error(r.error || "Something went wrong");
+  const media = (r.items || r.entries || []).filter?.((row) => row.mediaPath);
+  if (media?.length) {
+    // Cap concurrent requests when loading a large wardrobe or challenge.
+    async function readPhotos() {
+      while (media.length) {
+        const row = media.pop();
+        const { image } = await api(row.mediaPath);
+        row[row.item_id ? "image_url" : "proof_url"] = image;
+      }
+    }
+    await Promise.all([readPhotos(), readPhotos(), readPhotos()]);
+  }
   return r;
 }
 export function logout() {

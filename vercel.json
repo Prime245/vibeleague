@@ -6,7 +6,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 120,
-      "includeFiles": "{model/proof.onnx,src/*.js,node_modules/onnxruntime-web/package.json,node_modules/onnxruntime-web/dist/ort.node.min.js,node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.*}"
+      "includeFiles": "{model/proof.onnx,src/*.js,public/post24.webp,node_modules/onnxruntime-common/**,node_modules/onnxruntime-web/package.json,node_modules/onnxruntime-web/dist/ort.node.min.js,node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.*}"
     }
   },
   "rewrites": [{ "source": "/api/:path*", "destination": "/api/index" }],
