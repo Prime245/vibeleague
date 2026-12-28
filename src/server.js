@@ -8,7 +8,8 @@ const { reset, deadline, board, archive } = require("./score");
 const { weather, proof, assist } = require("./integrations");
 const app = express(),
   api = express.Router();
-const hosted = !!(process.env.VERCEL || process.env.RENDER);
+const railway = !!process.env.RAILWAY_PROJECT_ID;
+const hosted = !!(process.env.VERCEL || process.env.RENDER || railway);
 const demo =
   !hosted &&
   (process.env.DEMO === "true" || (!pg && process.env.DEMO !== "false"));
@@ -1005,7 +1006,9 @@ async function start() {
       )
     : require("node:http").createServer(app);
   await initialize();
-  setInterval(() => tx(reset).catch(console.error), 10000).unref();
+  // Railway can sleep between requests. Startup and API requests also run reset.
+  if (!railway)
+    setInterval(() => tx(reset).catch(console.error), 10000).unref();
   const port = process.env.PORT || 5000;
   server.listen(port, process.env.APP_HOST || "127.0.0.1", () =>
     console.log(
