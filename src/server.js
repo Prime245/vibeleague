@@ -8,7 +8,7 @@ const { reset, deadline, board, archive } = require("./score");
 const { weather, proof, assist } = require("./integrations");
 const app = express(),
   api = express.Router();
-const hosted = !!process.env.VERCEL;
+const hosted = !!(process.env.VERCEL || process.env.RENDER);
 const demo =
   !hosted &&
   (process.env.DEMO === "true" || (!pg && process.env.DEMO !== "false"));
@@ -19,7 +19,7 @@ app.use((req, res, next) => {
   res.set("Referrer-Policy", "no-referrer");
   next();
 });
-if (!hosted) app.use(express.static("public"));
+if (!process.env.VERCEL) app.use(express.static("public"));
 app.use("/api", express.json({ limit: "4mb" }), api);
 function check(ok, msg = "Access denied", status = 403) {
   if (!ok) throw Object.assign(Error(msg), { status });
@@ -801,7 +801,7 @@ for (const edit of [false, true])
               ),
             )
             .catch(console.error);
-          if (hosted) await inference;
+          if (process.env.VERCEL) await inference;
         }
         return { entry_id };
       };

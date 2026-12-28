@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: vibeleague
+    runtime: docker
+    plan: free
+    branch: render-docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_ACCESS_KEY
+        sync: false
